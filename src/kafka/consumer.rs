@@ -88,11 +88,60 @@ impl DirConsumer {
     }
 
     /// Get the current consumer lag for the topic
+    ///
+    /// Calculates lag as: sum(high_watermark - committed_offset) across all assigned partitions.
+    /// Returns 0 if no partitions are assigned or no offsets are committed.
     pub fn get_lag(&self) -> KafkaResult<i64> {
-        // This is a simplified implementation - in production you'd use
-        // the admin client to get accurate lag
-        // For now, return 0 (would need proper implementation)
-        Ok(0)
+        use rdkafka::consumer::Consumer;
+
+        // Get the partitions assigned to this consumer
+        let assignment = self
+            .consumer
+            .assignment()
+            .map_err(|e| KafkaError::Consumer(e.to_string()))?;
+
+        if assignment.count() == 0 {
+            return Ok(0);
+        }
+
+        let mut total_lag = 0i64;
+
+        for elem in assignment.elements() {
+            let topic = elem.topic();
+            let partition = elem.partition();
+
+            // Get high watermark (latest offset in the partition)
+            let watermarks = self
+                .consumer
+                .fetch_watermarks(topic, partition, Duration::from_secs(5));
+
+            let high = match watermarks {
+                Ok((_, high)) => high,
+                Err(e) => {
+                    debug!("Failed to fetch watermarks for {}:{}: {}", topic, partition, e);
+                    continue;
+                }
+            };
+
+            // Get the current position (next offset to be fetched)
+            let position = self
+                .consumer
+                .position()
+                .map_err(|e| KafkaError::Consumer(e.to_string()))?;
+
+            if let Some(pos_elem) = position.elements().iter().find(|e| {
+                e.topic() == topic && e.partition() == partition
+            }) {
+                if let rdkafka::Offset::Offset(offset) = pos_elem.offset() {
+                    let partition_lag = high - offset;
+                    if partition_lag > 0 {
+                        total_lag += partition_lag;
+                    }
+                }
+            }
+        }
+
+        Ok(total_lag)
     }
 }
 

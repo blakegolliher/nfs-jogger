@@ -100,6 +100,29 @@ Configuration can be provided via CLI flags, environment variables, or a TOML co
 - `nfs-jogger-dlq` - Dead-letter queue for failed bundles
 - `nfs-jogger-discovery-heartbeat` - Worker heartbeat for coordination
 
+## Multi-Node Deployment
+
+For production deployments across multiple nodes, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+Quick start:
+
+```bash
+# Build
+cargo build --release
+
+# Deploy to nodes
+./deploy/deploy-cluster.sh node1 node2 node3
+
+# Create topics (once)
+nfs-jogger admin create-topics --partitions 16 --replication 3
+
+# Start discovery on all nodes
+nfs-jogger discover nfs://server/export --workers 4
+
+# Start processing on all nodes
+nfs-jogger work --workers 4 --continuous
+```
+
 ## License
 
 Apache-2.0

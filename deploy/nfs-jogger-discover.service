@@ -1,0 +1,45 @@
+[Unit]
+Description=nfs-jogger Discovery Worker
+Documentation=https://github.com/blakegolliher/nfs-jogger
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+# Configuration
+EnvironmentFile=/opt/nfs-jogger/etc/nfs-jogger.env
+Environment=PYTHONPATH=/opt/nfs-jogger/python
+Environment=RUST_LOG=info
+
+# Set these in the environment file or override here
+# Environment=NFS_URL=nfs://server/export
+# Environment=WORKERS=4
+
+ExecStart=/opt/nfs-jogger/bin/nfs-jogger \
+    --config /opt/nfs-jogger/etc/nfs-jogger.toml \
+    discover ${NFS_URL} \
+    --workers ${WORKERS:-4}
+
+# Graceful shutdown - send SIGTERM and wait for workers to finish
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=60
+
+# Restart policy - don't restart on clean exit (discovery complete)
+Restart=on-failure
+RestartSec=10
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=nfs-jogger-discover
+
+[Install]
+WantedBy=multi-user.target

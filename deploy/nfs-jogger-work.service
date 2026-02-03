@@ -1,0 +1,45 @@
+[Unit]
+Description=nfs-jogger Processing Worker
+Documentation=https://github.com/blakegolliher/nfs-jogger
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+# Configuration
+EnvironmentFile=/opt/nfs-jogger/etc/nfs-jogger.env
+Environment=PYTHONPATH=/opt/nfs-jogger/python
+Environment=RUST_LOG=info
+
+# Set these in the environment file or override here
+# Environment=WORKERS=4
+
+ExecStart=/opt/nfs-jogger/bin/nfs-jogger \
+    --config /opt/nfs-jogger/etc/nfs-jogger.toml \
+    work \
+    --workers ${WORKERS:-4} \
+    --continuous
+
+# Graceful shutdown - send SIGTERM and wait for in-flight bundles
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=120
+
+# Restart policy - always restart for continuous processing
+Restart=always
+RestartSec=10
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=nfs-jogger-work
+
+[Install]
+WantedBy=multi-user.target
