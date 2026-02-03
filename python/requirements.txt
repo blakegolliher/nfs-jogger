@@ -1,0 +1,5 @@
+# VAST DB Python SDK
+vastdb>=1.0.0
+
+# Arrow for columnar data
+pyarrow>=14.0.0

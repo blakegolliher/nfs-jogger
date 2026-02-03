@@ -1,0 +1,136 @@
+# nfs-jogger Configuration File
+#
+# Copy this file to one of:
+#   - ./nfs-jogger.toml (current directory)
+#   - /etc/nfs-jogger/config.toml
+#
+# Environment variables override config file values.
+# CLI arguments override everything.
+
+# =============================================================================
+# Kafka Configuration
+# =============================================================================
+[kafka]
+# Comma-separated list of Kafka broker addresses
+brokers = "localhost:9092"
+
+# Consumer group ID for discovery and worker processes
+group_id = "nfs-jogger"
+
+# Security settings (uncomment to enable SASL authentication)
+# security_protocol = "SASL_SSL"
+# sasl_mechanism = "SCRAM-SHA-256"
+# sasl_username = "nfs-jogger"
+# Note: Set sasl_password via KAFKA_SASL_PASSWORD environment variable
+
+# SSL certificate authority location (for SSL/SASL_SSL)
+# ssl_ca_location = "/etc/ssl/certs/ca-certificates.crt"
+
+# -----------------------------------------------------------------------------
+# Topic Configuration
+# -----------------------------------------------------------------------------
+[kafka.topics]
+# Optional prefix for all topic names (useful for multi-tenant deployments)
+# If set, topics become: {prefix}-nfs-jogger-dirs, {prefix}-nfs-jogger-bundles, etc.
+# prefix = "prod"
+
+# Topic names (base names, prefix is applied if set)
+dirs = "nfs-jogger-dirs"
+bundles = "nfs-jogger-bundles"
+dlq = "nfs-jogger-dlq"
+heartbeat = "nfs-jogger-discovery-heartbeat"
+
+# Default number of partitions when creating topics
+# More partitions = more parallelism, but higher overhead
+partitions = 16
+
+# Replication factor (should not exceed number of brokers)
+replication_factor = 3
+
+# -----------------------------------------------------------------------------
+# Kafka Tuning
+# -----------------------------------------------------------------------------
+[kafka.tuning]
+# Producer batch size in bytes (larger = better throughput, higher latency)
+batch_size = 16384
+
+# How long producer waits to batch messages (ms)
+linger_ms = 5
+
+# Request timeout for Kafka operations (seconds)
+request_timeout_secs = 30
+
+# Consumer session timeout (seconds) - broker waits this long before rebalancing
+session_timeout_secs = 30
+
+# =============================================================================
+# VAST Database Configuration
+# =============================================================================
+[vastdb]
+# VAST DB endpoint URL
+# endpoint = "https://vastdb.example.com:443"
+
+# Target database and table for file metadata
+# database = "migration"
+# table = "filesystem"
+
+# Credentials - prefer environment variables for security:
+#   VASTDB_ACCESS_KEY - S3-style access key
+#   VASTDB_SECRET_KEY - S3-style secret key
+# access_key = "AKIAIOSFODNN7EXAMPLE"
+
+# =============================================================================
+# Discovery Phase Configuration
+# =============================================================================
+[discovery]
+# Maximum number of file paths per bundle
+# Larger bundles = fewer Kafka messages, but longer processing time if failures
+max_paths_per_bundle = 2000
+
+# Maximum total bytes per bundle (uses human-readable format)
+# Bundle closes when either max_paths or max_bytes is reached
+max_bytes_per_bundle = "2TB"
+
+# Number of entries to request per READDIRPLUS RPC call
+# Higher = fewer RPCs, but larger memory footprint
+readdir_chunk_size = 8192
+
+# Buffer size for READDIRPLUS operations
+readdir_buffer_size = "1MB"
+
+# Idle timeout for termination detection (seconds)
+# Workers terminate when ALL workers are idle and queue is empty for this duration
+idle_timeout_secs = 30
+
+# -----------------------------------------------------------------------------
+# Heartbeat Settings
+# -----------------------------------------------------------------------------
+[discovery.heartbeat]
+# How often workers publish their heartbeat (seconds)
+interval_secs = 5
+
+# Workers not heard from in this time are considered dead (seconds)
+stale_threshold_secs = 30
+
+# =============================================================================
+# Worker (Processing Phase) Configuration
+# =============================================================================
+[worker]
+# Maximum retry attempts per bundle before sending to DLQ
+max_retries = 3
+
+# Backoff between retry attempts (milliseconds)
+retry_backoff_ms = 1000
+
+# Maximum bundles being processed concurrently per worker
+max_in_flight = 10
+
+# =============================================================================
+# NFS Connection Settings
+# =============================================================================
+[nfs]
+# Connection timeout for NFS mount (seconds)
+timeout_secs = 30
+
+# Number of connection retry attempts
+retries = 3
